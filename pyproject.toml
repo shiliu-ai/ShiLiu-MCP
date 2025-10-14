@@ -1,0 +1,15 @@
+[project]
+name = "shiliu-mcp"
+version = "0.1.0"
+description = "ShiLiu MCP server for AI video generation"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "httpx>=0.28.1",
+    "mcp[cli]>=1.12.2",
+    "pydantic>=2.0.0",
+    "python-dotenv>=1.0.0",
+]
+
+[project.scripts]
+shiliu-mcp = "shiliu_mcp.server:main"
