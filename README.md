@@ -4,7 +4,7 @@
   <img src="shiliu_logo.png" alt="ShiLiu Digital Human" width="320" />
 </p>
 
-### ShiLiu MCP Server — Digital Human and Video Generation
+### ShiLiu MCP Server — Digital Human, Voice Cloning and Video Generation
 
 An MCP server for the ShiLiu API that brings digital human (avatar) creation, voice cloning, and video generation into any MCP‑compatible client (e.g., Claude Desktop, Cline, OpenAI Agents). It exposes a focused set of tools over stdio for managing credits, listing avatars and speakers, creating avatars from image/video URLs, generating videos by text, and polling generation status.
 
@@ -118,13 +118,13 @@ If installed with an executable command (`shiliu-mcp`):
 | --- | --- | --- |
 | `get_remaining_credits` | Get remaining credits | - |
 | `get_avatar_list` | List available avatars | - |
+| `create_avatar_by_image` | Create avatar by image URL | `image_url`, `title?` |
+| `create_avatar_by_video` | Create avatar by video URL | `video_url`, `title?` |
+| `get_avatar_generation_status` | Query avatar generation status | `avatar_id` |
 | `get_speaker_list` | List available speakers | - |
 | `create_speaker` | Create a new speaker (voice) | `title?` |
 | `get_speaker_generation_status` | Query speaker generation status | `speaker_id` |
-| `create_avatar_by_image` | Create avatar by image URL | `image_url`, `title?` |
-| `create_avatar_by_video` | Create avatar by video URL | `video_url`, `title?` |
 | `create_video_by_text` | Create video by text | `avatar_id`, `speaker_id`, `text`, `title?` |
-| `get_avatar_generation_status` | Query avatar generation status | `avatar_id` |
 | `get_video_generation_status` | Query video generation status | `video_id` |
 
 Success responses use `code = 0` and include relevant fields such as `remaining_credits`, `avatars`, `speakers`, `video_id`, `progress`, `status`, `title`, `video_url`, etc.

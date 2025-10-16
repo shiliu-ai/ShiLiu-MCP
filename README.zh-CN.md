@@ -4,7 +4,7 @@
   <img src="shiliu_logo.png" alt="石榴数字人 ShiLiu" width="320" />
 </p>
 
-### 石榴 MCP 服务器 — 数字人与视频生成
+### 石榴 MCP 服务器 — 数字人、声音克隆与视频生成
 
 基于石榴 API 的 MCP 服务器，将数字人创建、音色克隆、视频生成的功能引入任意支持 MCP 的客户端（如 Claude Desktop、Cline、OpenAI Agents）。通过标准的 stdio 接口提供一组精简而实用的工具：管理积分、获取数字人与音色、从图片/视频 URL 创建数字人、根据文本生成视频，以及查询生成进度与结果。
 
@@ -118,13 +118,13 @@ python -m shiliu_mcp.server --api-key YOUR_API_KEY
 | --- | --- | --- |
 | `get_remaining_credits` | 查询剩余积分 | - |
 | `get_avatar_list` | 获取数字人列表 | - |
+| `create_avatar_by_image` | 通过图片 URL 创建数字人 | `image_url`、`title?` |
+| `create_avatar_by_video` | 通过视频 URL 创建数字人 | `video_url`、`title?` |
+| `get_avatar_generation_status` | 查询数字人生成状态 | `avatar_id` |
 | `get_speaker_list` | 获取音色列表 | - |
 | `create_speaker` | 创建音色 | `title?` |
 | `get_speaker_generation_status` | 查询音色生成状态 | `speaker_id` |
-| `create_avatar_by_image` | 通过图片 URL 创建数字人 | `image_url`、`title?` |
-| `create_avatar_by_video` | 通过视频 URL 创建数字人 | `video_url`、`title?` |
 | `create_video_by_text` | 根据文本创建视频 | `avatar_id`、`speaker_id`、`text`、`title?` |
-| `get_avatar_generation_status` | 查询数字人生成状态 | `avatar_id` |
 | `get_video_generation_status` | 查询视频生成状态 | `video_id` |
 
 成功返回统一使用 `code = 0`，并包含 `remaining_credits`、`avatars`、`speakers`、`video_id`、`progress`、`status`、`title`、`video_url` 等字段。
