@@ -10,13 +10,14 @@ from mcp.server.fastmcp import FastMCP
 from api_client import (
     ShiLiuApiClient,
     MCPGetCreditsResponse,
-    MCPVoicesResponse,
     MCPAvatarCreateResponse,
-    MCPAvatarGenerationStatusResponse,
+    MCPAvatarQueryResponse,
     MCPAvatarListResponse,
+    MCPSpeakerCreateResponse,
+    MCPSpeakerQueryResponse,
     MCPSpeakerListResponse,
     MCPVideoCreateResponse,
-    MCPVideoGenerationStatusResponse,
+    MCPVideoQueryResponse,
 )
 
 # Load environment variables
@@ -77,6 +78,23 @@ async def create_avatar_by_image(image_url: str, title: str = None) -> MCPAvatar
     except Exception as e:
         return MCPAvatarCreateResponse(code=-1, msg=str(e))
 
+
+@mcp.tool(
+    name="create_avatar_by_video",
+    description=(
+        "Creates an avatar (digital human) from a video URL via the ShiLiu API. "
+        "Requires video_url. Title is optional. The avatar will be generated in the background; "
+        "query status later or visit https://16ai.vip. Website Chinese name: 石榴数字人"
+    ),
+)
+async def create_avatar_by_video(video_url: str, title: str = None) -> MCPAvatarCreateResponse:
+    """Create a new avatar by video via ShiLiu API."""
+    try:
+        client = await get_api_client()
+        return await client.create_avatar_by_video(video_url, title)
+    except Exception as e:
+        return MCPAvatarCreateResponse(code=-1, msg=str(e))
+
 @mcp.tool(
     name="get_avatar_generation_status",
     description="Retrieves the status of a avatar generated via the ShiLiu API. "
@@ -85,13 +103,13 @@ async def create_avatar_by_image(image_url: str, title: str = None) -> MCPAvatar
                 "If avatar is not yet complete, status can be checked again later or viewed via https://16ai.vip. "
                 "Website Chinese name: 石榴数字人",
 )
-async def get_avatar_generation_status(avatar_id: int) -> MCPAvatarGenerationStatusResponse:
+async def get_avatar_generation_status(avatar_id: int) -> MCPAvatarQueryResponse:
     """Get the status of a avatar generation via ShiLiu API."""
     try:
         client = await get_api_client()
         return await client.get_avatar_generation_status(avatar_id)
     except Exception as e:
-        return MCPAvatarGenerationStatusResponse(code=-1, msg=str(e))
+        return MCPAvatarQueryResponse(code=-1, msg=str(e))
 
 
 @mcp.tool(
@@ -121,6 +139,38 @@ async def get_speaker_list() -> MCPSpeakerListResponse:
 
 
 @mcp.tool(
+    name="create_speaker",
+    description=(
+        "Creates a new speaker (voice) using the ShiLiu API. Title is optional. "
+        "The speaker will be generated in the background; query status later."
+    ),
+)
+async def create_speaker(title: str = None) -> MCPSpeakerCreateResponse:
+    """Create a new speaker via ShiLiu API."""
+    try:
+        client = await get_api_client()
+        return await client.create_speaker(title)
+    except Exception as e:
+        return MCPSpeakerCreateResponse(code=-1, msg=str(e))
+
+
+@mcp.tool(
+    name="get_speaker_generation_status",
+    description=(
+        "Retrieves the status of a speaker (voice) generated via the ShiLiu API. "
+        "Returns progress, status, title."
+    ),
+)
+async def get_speaker_generation_status(speaker_id: int) -> MCPSpeakerQueryResponse:
+    """Get the status of a speaker generation via ShiLiu API."""
+    try:
+        client = await get_api_client()
+        return await client.get_speaker_generation_status(speaker_id)
+    except Exception as e:
+        return MCPSpeakerQueryResponse(code=-1, msg=str(e))
+
+
+@mcp.tool(
     name="get_video_generation_status",
     description="Retrieves the status of a video generated via the ShiLiu API. "
                 "Returns progress, status, title, and video download URL (when completed). "
@@ -129,54 +179,30 @@ async def get_speaker_list() -> MCPSpeakerListResponse:
                 "If video is not yet complete, status can be checked again later or viewed via https://16ai.vip. "
                 "Website Chinese name: 石榴数字人",
 )
-async def get_video_generation_status(video_id: int) -> MCPVideoGenerationStatusResponse:
+async def get_video_generation_status(video_id: int) -> MCPVideoQueryResponse:
     """Get the status of a video generation via ShiLiu API."""
     try:
         client = await get_api_client()
         return await client.get_video_generation_status(video_id)
     except Exception as e:
-        return MCPVideoGenerationStatusResponse(code=-1, msg=str(e))
+        return MCPVideoQueryResponse(code=-1, msg=str(e))
 
 
 @mcp.tool(
-    name="create_video",
-    description="Creates a new video using the ShiLiu API. Requires avatar_id, speaker_id, and text. Title is optional. The video will be generated in the background and can be viewed later by user via query the video status or visit https://16ai.vip. Website Chinese name: 石榴数字人",
+    name="create_video_by_text",
+    description=(
+        "Creates a new video by text using the ShiLiu API. Requires avatar_id, speaker_id, and text. "
+        "Title is optional. The video will be generated in the background and can be viewed later by user "
+        "via querying the video status or visiting https://16ai.vip. Website Chinese name: 石榴数字人"
+    ),
 )
-async def create_video(avatar_id: int, speaker_id: int, text: str, title: str = None) -> MCPVideoCreateResponse:
+async def create_video_by_text(avatar_id: int, speaker_id: int, text: str, title: str = None) -> MCPVideoCreateResponse:
     """Create a new video via ShiLiu API."""
     try:
         client = await get_api_client()
-        return await client.create_video(avatar_id, speaker_id, text, title)
+        return await client.create_video_by_text(avatar_id, speaker_id, text, title)
     except Exception as e:
         return MCPVideoCreateResponse(code=-1, msg=str(e))
-
-
-
-# @mcp.tool(
-#     name="generate_avatar_video",
-#     description="Generates a new avatar video via the ShiLiu API.",
-# )
-# async def generate_avatar_video(
-#     avatar_id: str, input_text: str, voice_id: str, title: str = ""
-# ) -> MCPVideoGenerateResponse:
-#     """Generate a new avatar video using the ShiLiu API."""
-#     try:
-#         # Create the request object with default values
-#         request = VideoGenerateRequest(
-#             title=title,
-#             video_inputs=[
-#                 VideoInput(
-#                     character=Character(avatar_id=avatar_id),
-#                     voice=Voice(input_text=input_text, voice_id=voice_id),
-#                 )
-#             ],
-#             dimension=Dimension(width=1280, height=720),
-#         )
-
-#         client = await get_api_client()
-#         return await client.generate_avatar_video(request)
-#     except Exception as e:
-#         return MCPVideoGenerateResponse(error=str(e))
 
 
 def parse_args():
