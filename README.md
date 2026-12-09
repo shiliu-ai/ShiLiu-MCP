@@ -13,7 +13,10 @@ An MCP server for the ShiLiu API that brings digital human (avatar) creation, vo
   - List avatars and speakers
   - Create avatar from an image URL
   - Create avatar from a video URL
+  - Clone a voice (speaker) from an audio URL, with the voice model V3.0 (default) / V2.0 / V1.0
+  - Text-to-speech with your speakers, saved as a local mp3
   - Create video by text using selected avatar and speaker
+  - Voice controls: speed / volume / pitch, plus language and emotion (V2.0 / V3.0 voices)
   - Query generation status for avatars, speakers and videos
 
 ---
@@ -45,6 +48,9 @@ Create a `.env` file in the project root or export environment variables:
 ```bash
 # Required
 SHILIU_API_KEY=your_api_key_here
+
+# Optional: where text_to_speech saves mp3 files (default: ~/Desktop, or home if it does not exist)
+SHILIU_OUTPUT_DIR=~/Desktop/shiliu
 
 # Optional (not strictly required by current server run mode)
 MCP_HOST=127.0.0.1
@@ -122,10 +128,20 @@ If installed with an executable command (`shiliu-mcp`):
 | `create_avatar_by_video` | Create avatar by video URL | `video_url`, `title?` |
 | `get_avatar_generation_status` | Query avatar generation status | `avatar_id` |
 | `get_speaker_list` | List available speakers | - |
-| `create_speaker` | Create a new speaker (voice) | `title?` |
+| `create_speaker` | Clone a new speaker (voice) from an audio URL | `audio_url`, `title?`, `model?` (`V3.0` default / `V2.0` / `V1.0`) |
 | `get_speaker_generation_status` | Query speaker generation status | `speaker_id` |
-| `create_video_by_text` | Create video by text | `avatar_id`, `speaker_id`, `text`, `title?` |
+| `text_to_speech` | Synthesize speech and save it as a local mp3 | `speaker_id`, `text`, `output_path?`, `language?`, `emotion?`, `speed_ratio?`, `volume_ratio?`, `pitch_ratio?` |
+| `create_video_by_text` | Create video by text | `avatar_id`, `speaker_id`, `text`, `title?`, `language?`, `emotion?`, `speed_ratio?`, `volume_ratio?`, `pitch_ratio?` |
 | `get_video_generation_status` | Query video generation status | `video_id` |
+| `get_tts_languages` | List languages accepted by `language` | - |
+
+Voice models:
+
+- `create_speaker` uses `V3.0`, the newest and most expressive voice model, by default. Pass `model="V2.0"` or `model="V1.0"` for older models.
+- `language` (e.g. `en`, `zh`, `yue`, `ja`; full list via `get_tts_languages`) and `emotion` (`happy`, `sad`, `angry`, `fearful`, `disgusted`, `surprised`, `calm`, and `fluent` for V2.0 only) only take effect for V2.0 / V3.0 speakers. V1.0 speakers ignore them. For V3.0, unsupported languages fall back to auto-detection.
+- `speed_ratio` (0.1–2.0), `volume_ratio` (0.1–10.0) and `pitch_ratio` (0.1–2.0) work for all speakers; 1.0 is normal.
+- Cloning with V2.0 / V3.0 costs more credits than V1.0. `text_to_speech` consumes credits by audio length.
+- `text_to_speech` writes the mp3 to `output_path` (file or directory; relative paths resolve under `SHILIU_OUTPUT_DIR`), and returns `file_path` and `length` in seconds.
 
 Success responses use `code = 0` and include relevant fields such as `remaining_credits`, `avatars`, `speakers`, `video_id`, `progress`, `status`, `title`, `video_url`, etc.
 

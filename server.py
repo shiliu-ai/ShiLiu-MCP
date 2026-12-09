@@ -3,9 +3,11 @@
 import argparse
 import os
 import sys
+from typing import Annotated, Literal, Optional
 
 from dotenv import load_dotenv
 from mcp.server.fastmcp import FastMCP
+from pydantic import Field
 
 from api_client import (
     ShiLiuApiClient,
@@ -18,7 +20,40 @@ from api_client import (
     MCPSpeakerListResponse,
     MCPVideoCreateResponse,
     MCPVideoQueryResponse,
+    MCPTTSLanguagesResponse,
+    MCPTTSResponse,
 )
+
+# Voice model versions accepted by speaker/create.
+# V3.0 is the newest model (灵动版); V2.0 and V3.0 support `language` and `emotion` at synthesis time.
+SpeakerModel = Literal["V1.0", "V2.0", "V3.0"]
+
+# Default voice model for new clones: V3.0 (newest).
+DEFAULT_SPEAKER_MODEL: SpeakerModel = "V3.0"
+
+# Emotions accepted by V2.0 / V3.0 speakers; other versions ignore them.
+# "fluent" is V2.0-only: V3.0 has no matching emotion and synthesizes without one.
+Emotion = Literal["happy", "sad", "angry", "fearful", "disgusted", "surprised", "calm", "fluent"]
+
+# Shared optional voice parameters (ranges follow the ShiLiu API; 1.0 = normal).
+Language = Annotated[
+    Optional[str],
+    Field(description="Speech language code, e.g. 'en', 'zh', 'yue', 'ja' (see get_tts_languages). "
+                      "Omit for auto-detect. V2.0 / V3.0 speakers only."),
+]
+EmotionParam = Annotated[
+    Optional[Emotion],
+    Field(description="Emotional tone. V2.0 / V3.0 speakers only; 'fluent' is V2.0 only."),
+]
+SpeedRatio = Annotated[
+    Optional[float], Field(ge=0.1, le=2.0, description="Speaking speed, 0.1-2.0, 1.0 = normal.")
+]
+VolumeRatio = Annotated[
+    Optional[float], Field(ge=0.1, le=10.0, description="Volume, 0.1-10.0, 1.0 = normal.")
+]
+PitchRatio = Annotated[
+    Optional[float], Field(ge=0.1, le=2.0, description="Pitch, 0.1-2.0, 1.0 = normal.")
+]
 
 # Load environment variables
 load_dotenv()
@@ -141,15 +176,21 @@ async def get_speaker_list() -> MCPSpeakerListResponse:
 @mcp.tool(
     name="create_speaker",
     description=(
-        "Creates a new speaker (voice) using the ShiLiu API. Title is optional. "
-        "The speaker will be generated in the background; query status later."
+        "Clones a new speaker (voice) from an audio URL using the ShiLiu API. Requires audio_url "
+        "(a publicly accessible audio file of the target voice). Title is optional (max 20 chars). "
+        "model selects the voice model version: 'V3.0' (default; newest and most expressive), 'V2.0', "
+        "or 'V1.0' (legacy). V2.0 and V3.0 voices support the language and emotion options of "
+        "text_to_speech and create_video_by_text. Cloning costs credits; V2.0/V3.0 cost more than V1.0. "
+        "The speaker will be generated in the background; query status later via get_speaker_generation_status."
     ),
 )
-async def create_speaker(title: str = None) -> MCPSpeakerCreateResponse:
+async def create_speaker(
+    audio_url: str, title: Optional[str] = None, model: SpeakerModel = DEFAULT_SPEAKER_MODEL
+) -> MCPSpeakerCreateResponse:
     """Create a new speaker via ShiLiu API."""
     try:
         client = await get_api_client()
-        return await client.create_speaker(title)
+        return await client.create_speaker(audio_url, title, model)
     except Exception as e:
         return MCPSpeakerCreateResponse(code=-1, msg=str(e))
 
@@ -192,17 +233,81 @@ async def get_video_generation_status(video_id: int) -> MCPVideoQueryResponse:
     name="create_video_by_text",
     description=(
         "Creates a new video by text using the ShiLiu API. Requires avatar_id, speaker_id, and text. "
-        "Title is optional. The video will be generated in the background and can be viewed later by user "
+        "Title is optional. Optional voice controls: speed_ratio, volume_ratio, pitch_ratio (1.0 = normal), "
+        "and language (a code such as 'en', 'zh', 'yue', 'ja'; see get_tts_languages; omit for auto-detect) "
+        "and emotion, which only take effect when the speaker was created with model V2.0 or V3.0 "
+        "(ignored for V1.0 speakers). "
+        "The video will be generated in the background and can be viewed later by user "
         "via querying the video status or visiting https://16ai.vip. Website Chinese name: 石榴数字人"
     ),
 )
-async def create_video_by_text(avatar_id: int, speaker_id: int, text: str, title: str = None) -> MCPVideoCreateResponse:
+async def create_video_by_text(
+    avatar_id: int,
+    speaker_id: int,
+    text: str,
+    title: Optional[str] = None,
+    language: Language = None,
+    emotion: EmotionParam = None,
+    speed_ratio: SpeedRatio = None,
+    volume_ratio: VolumeRatio = None,
+    pitch_ratio: PitchRatio = None,
+) -> MCPVideoCreateResponse:
     """Create a new video via ShiLiu API."""
     try:
         client = await get_api_client()
-        return await client.create_video_by_text(avatar_id, speaker_id, text, title)
+        return await client.create_video_by_text(
+            avatar_id, speaker_id, text, title, language, emotion, speed_ratio, volume_ratio, pitch_ratio
+        )
     except Exception as e:
         return MCPVideoCreateResponse(code=-1, msg=str(e))
+
+
+@mcp.tool(
+    name="get_tts_languages",
+    description=(
+        "Lists the speech languages that can be passed as `language` to text_to_speech and create_video_by_text. "
+        "Only V2.0 and V3.0 speakers honor the language option; for V3.0, unsupported languages fall back "
+        "to auto-detection. Returns code, Chinese name and English name for each language."
+    ),
+)
+async def get_tts_languages() -> MCPTTSLanguagesResponse:
+    """Get the supported TTS languages via ShiLiu API."""
+    try:
+        client = await get_api_client()
+        return await client.get_tts_languages()
+    except Exception as e:
+        return MCPTTSLanguagesResponse(code=-1, msg=str(e))
+
+
+@mcp.tool(
+    name="text_to_speech",
+    description=(
+        "Synthesizes speech (text-to-speech) from text with one of the user's speakers (voices) via the ShiLiu API, "
+        "and saves the result as an mp3 file on the local machine. Requires speaker_id (from get_speaker_list) and text. "
+        "output_path is optional: a file path or a directory; relative paths and the default location resolve to "
+        "$SHILIU_OUTPUT_DIR, or ~/Desktop if unset. Optional voice controls: speed_ratio, volume_ratio, pitch_ratio "
+        "(1.0 = normal), and language / emotion, which only take effect for V2.0 and V3.0 speakers. "
+        "Consumes credits by audio length. Returns file_path and length (seconds); tell the user where the file was saved."
+    ),
+)
+async def text_to_speech(
+    speaker_id: int,
+    text: str,
+    output_path: Optional[str] = None,
+    language: Language = None,
+    emotion: EmotionParam = None,
+    speed_ratio: SpeedRatio = None,
+    volume_ratio: VolumeRatio = None,
+    pitch_ratio: PitchRatio = None,
+) -> MCPTTSResponse:
+    """Synthesize speech via ShiLiu API and save it as mp3."""
+    try:
+        client = await get_api_client()
+        return await client.text_to_speech(
+            speaker_id, text, output_path, language, emotion, speed_ratio, volume_ratio, pitch_ratio
+        )
+    except Exception as e:
+        return MCPTTSResponse(code=-1, msg=str(e))
 
 
 def parse_args():

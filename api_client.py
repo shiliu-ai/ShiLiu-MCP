@@ -1,6 +1,12 @@
 """ShiLiu API client module for interacting with the ShiLiu API."""
 
+import base64
 import importlib.metadata
+import os
+import re
+import time
+import uuid
+from pathlib import Path
 from typing import Any, Dict, List, Optional, TypeVar, Generic
 
 import httpx
@@ -89,6 +95,30 @@ class VideoQueryResponse(BaseShiLiuResponse):
     data: Optional[VideoStatusData] = None
 
 
+# TTS language models
+class TTSLanguage(BaseModel):
+    code: str
+    name: str
+    nameEn: str
+
+class TTSLanguagesData(BaseModel):
+    list: List[TTSLanguage]
+    total: int
+    note: Optional[str] = None
+
+class TTSLanguagesResponse(BaseShiLiuResponse):
+    data: Optional[TTSLanguagesData] = None
+
+
+# TTS models
+class TTSData(BaseModel):
+    audio: str  # base64-encoded mp3
+    length: int  # milliseconds
+
+class TTSResponse(BaseShiLiuResponse):
+    data: Optional[TTSData] = None
+
+
 ########################
 # MCP Response Models  #
 ########################
@@ -132,6 +162,62 @@ class MCPVideoQueryResponse(BaseShiLiuResponse):
     status: Optional[str] = None
     title: Optional[str] = None
     video_url: Optional[str] = None
+
+
+# TTS languages
+class MCPTTSLanguagesResponse(BaseShiLiuResponse):
+    languages: Optional[List[Dict[str, Any]]] = None
+    note: Optional[str] = None
+
+class MCPTTSResponse(BaseShiLiuResponse):
+    file_path: Optional[str] = None
+    length: Optional[float] = None  # seconds
+
+
+def _voice_options(
+    language: Optional[str],
+    emotion: Optional[str],
+    speed_ratio: Optional[float],
+    volume_ratio: Optional[float],
+    pitch_ratio: Optional[float],
+) -> Dict[str, Any]:
+    """Optional voice fields shared by speaker/tts and video/createByText (only set ones are sent)."""
+    out: Dict[str, Any] = {}
+    if language:
+        out["language"] = language
+    if emotion:
+        out["emotion"] = emotion
+    if speed_ratio is not None:
+        out["speedRatio"] = speed_ratio
+    if volume_ratio is not None:
+        out["volumeRatio"] = volume_ratio
+    if pitch_ratio is not None:
+        out["pitchRatio"] = pitch_ratio
+    return out
+
+
+def default_output_dir() -> Path:
+    """Where generated audio is saved: $SHILIU_OUTPUT_DIR, else ~/Desktop, else home."""
+    env = os.getenv("SHILIU_OUTPUT_DIR")
+    if env:
+        return Path(env).expanduser()
+    desktop = Path.home() / "Desktop"
+    return desktop if desktop.is_dir() else Path.home()
+
+
+def resolve_output_path(output_path: Optional[str], speaker_id: int) -> Path:
+    """Resolve the mp3 path to write. A directory (or empty) gets an auto-generated file name."""
+    name = f"shiliu_tts_{speaker_id}_{time.strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}.mp3"
+    if not output_path:
+        return default_output_dir() / name
+    p = Path(output_path).expanduser()
+    if not p.is_absolute():
+        p = default_output_dir() / p
+    if p.is_dir() or output_path.endswith(("/", os.sep)):
+        return p / name
+    if p.suffix.lower() != ".mp3":
+        p = p.with_suffix(p.suffix + ".mp3") if p.suffix else p.with_suffix(".mp3")
+    return p
 
 
 # ShiLiu API Client Class
@@ -384,13 +470,20 @@ class ShiLiuApiClient:
         )
     
     # Speaker
-    async def create_speaker(self, title: Optional[str] = None) -> MCPSpeakerCreateResponse:
-        """Create a new speaker using the ShiLiu API."""
+    async def create_speaker(
+        self, audio_url: str, title: Optional[str] = None, model: Optional[str] = None
+    ) -> MCPSpeakerCreateResponse:
+        """Create a new speaker (voice clone) from an audio URL using the ShiLiu API.
+
+        model: voice model version, "V1.0" / "V2.0" / "V3.0". None lets the server pick its default (V1.0).
+        """
 
         async def api_call():
-            request_data = {}
+            request_data = {"audioUrl": audio_url}
             if title is not None:
                 request_data["title"] = title
+            if model is not None:
+                request_data["model"] = model
 
             return await self._make_request("speaker/create", method="POST", data=request_data)
 
@@ -451,8 +544,22 @@ class ShiLiuApiClient:
         )
     
     # Video
-    async def create_video_by_text(self, avatar_id: int, speaker_id: int, text: str, title: Optional[str] = None) -> MCPVideoCreateResponse:
-        """Create a new video based on text, which using the ShiLiu API."""
+    async def create_video_by_text(
+        self,
+        avatar_id: int,
+        speaker_id: int,
+        text: str,
+        title: Optional[str] = None,
+        language: Optional[str] = None,
+        emotion: Optional[str] = None,
+        speed_ratio: Optional[float] = None,
+        volume_ratio: Optional[float] = None,
+        pitch_ratio: Optional[float] = None,
+    ) -> MCPVideoCreateResponse:
+        """Create a new video based on text, which using the ShiLiu API.
+
+        language / emotion only take effect for V2.0 and V3.0 speakers; other versions ignore them.
+        """
 
         async def api_call():
             request_data = {
@@ -462,6 +569,7 @@ class ShiLiuApiClient:
             }
             if title is not None:
                 request_data["title"] = title
+            request_data.update(_voice_options(language, emotion, speed_ratio, volume_ratio, pitch_ratio))
             
             return await self._make_request("video/createByText", method="POST", data=request_data)
 
@@ -506,3 +614,62 @@ class ShiLiuApiClient:
         )
 
  
+
+    # TTS languages
+    async def get_tts_languages(self) -> MCPTTSLanguagesResponse:
+        """Get the languages supported by the `language` parameter (V2.0 / V3.0 speakers)."""
+
+        async def api_call():
+            return await self._make_request("speaker/languages", method="POST")
+
+        def transform_data(data, mcp_class):
+            languages = [{"code": l.code, "name": l.name, "nameEn": l.nameEn} for l in data.list]
+            return mcp_class(code=0, msg="", languages=languages, note=data.note)
+
+        return await self._handle_api_request(
+            api_call=api_call,
+            response_model_class=TTSLanguagesResponse,
+            mcp_response_class=MCPTTSLanguagesResponse,
+            error_msg="No languages found.",
+            transform_func=transform_data,
+        )
+
+    # TTS
+    async def text_to_speech(
+        self,
+        speaker_id: int,
+        text: str,
+        output_path: Optional[str] = None,
+        language: Optional[str] = None,
+        emotion: Optional[str] = None,
+        speed_ratio: Optional[float] = None,
+        volume_ratio: Optional[float] = None,
+        pitch_ratio: Optional[float] = None,
+    ) -> MCPTTSResponse:
+        """Synthesize speech with a speaker and save the mp3 locally.
+
+        The API returns the audio as base64; it is written to disk instead of being returned,
+        so large audio never ends up in the model's context.
+        """
+
+        async def api_call():
+            request_data = {"speakerId": speaker_id, "text": text}
+            request_data.update(_voice_options(language, emotion, speed_ratio, volume_ratio, pitch_ratio))
+            return await self._make_request("speaker/tts", method="POST", data=request_data)
+
+        def transform_data(data, mcp_class):
+            audio = base64.b64decode(data.audio)
+            if not audio:
+                return mcp_class(code=-1, msg="API returned empty audio.")
+            path = resolve_output_path(output_path, speaker_id)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(audio)
+            return mcp_class(code=0, msg="", file_path=str(path), length=data.length / 1000)
+
+        return await self._handle_api_request(
+            api_call=api_call,
+            response_model_class=TTSResponse,
+            mcp_response_class=MCPTTSResponse,
+            error_msg="Speech synthesis failed.",
+            transform_func=transform_data,
+        )
