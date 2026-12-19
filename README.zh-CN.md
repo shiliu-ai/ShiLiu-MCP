@@ -23,7 +23,7 @@
 
 ### 环境要求
 
-- Python >= 3.12
+- Python >= 3.10
 - 石榴 API Key（环境变量 `SHILIU_API_KEY`）
 - 可选：使用 `uv` 管理依赖
 
@@ -31,19 +31,53 @@
 
 ### 安装
 
-```bash
-# 推荐使用 uv
-uv sync
+#### 1. 获取代码
 
-# 或者使用 pip（如需开发，建议可编辑安装）
-pip install -e .
+```bash
+# 国内用户推荐从 Gitee 克隆
+git clone https://gitee.com/shiliu-ai/ShiLiu-MCP.git
+cd ShiLiu-MCP
 ```
+
+#### 2. 安装依赖（国内镜像加速）
+
+**方式一：使用 `uv`（推荐）**
+
+如果本机尚未安装 `uv`，国内建议直接通过 pip 清华源安装（避免官网脚本从 GitHub 下载缓慢）：
+
+```bash
+pip install -i https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple uv
+```
+
+安装依赖（配置 PyPI 清华源 + 南京大学 Python 下载镜像；若本机已有 Python >= 3.10 会直接复用，无需下载 Python）：
+
+```bash
+# macOS / Linux
+UV_DEFAULT_INDEX=https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple \
+UV_PYTHON_INSTALL_MIRROR=https://mirror.nju.edu.cn/github-release/astral-sh/python-build-standalone/ \
+uv sync
+```
+
+```powershell
+# Windows (PowerShell)
+$env:UV_DEFAULT_INDEX="https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple"
+$env:UV_PYTHON_INSTALL_MIRROR="https://mirror.nju.edu.cn/github-release/astral-sh/python-build-standalone/"
+uv sync
+```
+
+**方式二：使用 `pip`（无需安装 `uv`）**
+
+```bash
+pip install -e . -i https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple
+```
+
+> 提示：清华源不可用时可替换为阿里云源 `https://mirrors.aliyun.com/pypi/simple/`；海外网络直接运行 `uv sync` 或 `pip install -e .` 即可。
 
 ---
 
 ### 配置
 
-在项目根目录创建 `.env` 或导出环境变量：
+在项目根目录复制 `.env.example` 为 `.env`，或导出环境变量：
 
 ```bash
 # 必填
@@ -72,8 +106,8 @@ python server.py --api-key YOUR_API_KEY
 # 方式二：通过入口命令（安装后可用）
 shiliu-mcp --api-key YOUR_API_KEY
 
-# 方式三：以模块方式运行（若已安装为包）
-python -m shiliu_mcp.server --api-key YOUR_API_KEY
+# 方式三：使用 uv 运行（--no-sync 避免启动时重复联网校验依赖）
+uv run --no-sync shiliu-mcp --api-key YOUR_API_KEY
 ```
 
 说明：
@@ -155,8 +189,10 @@ python -m shiliu_mcp.server --api-key YOUR_API_KEY
 - 网络问题
   - 确认可访问 `https://api.16ai.chat`
 
-- 依赖问题
-  - 使用 `uv sync` 或 `pip install -e .` 重新安装
+- 依赖安装缓慢或失败
+  - 国内网络请按上方“安装”章节使用清华/阿里云 PyPI 镜像源，使用 `uv` 时同时设置 `UV_PYTHON_INSTALL_MIRROR`
+  - 若 `uv sync` 提示 `uv.lock` 版本不兼容，升级 `uv` 即可：`pip install -U -i https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple uv`
+  - 若使用镜像源执行 `uv sync` 后在 `git pull` 时遇到 `uv.lock` 冲突，执行 `git checkout -- uv.lock` 后再拉取即可
 
 ---
 

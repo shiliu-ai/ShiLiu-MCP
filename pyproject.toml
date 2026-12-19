@@ -1,15 +1,22 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
 [project]
 name = "shiliu-mcp"
 version = "0.1.0"
 description = "ShiLiu MCP server for AI video generation"
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.10"
 dependencies = [
     "httpx>=0.28.1",
-    "mcp[cli]>=1.12.2",
+    "mcp>=1.12.2",
     "pydantic>=2.0.0",
     "python-dotenv>=1.0.0",
 ]
 
 [project.scripts]
-shiliu-mcp = "shiliu_mcp.server:main"
+shiliu-mcp = "server:main"
+
+[tool.hatch.build.targets.wheel]
+only-include = ["server.py", "api_client.py"]

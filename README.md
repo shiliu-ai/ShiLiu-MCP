@@ -23,7 +23,7 @@ An MCP server for the ShiLiu API that brings digital human (avatar) creation, vo
 
 ### Requirements
 
-- Python >= 3.12
+- Python >= 3.10
 - A ShiLiu API Key (`SHILIU_API_KEY`)
 - Optional: `uv` for dependency management
 
@@ -39,11 +39,13 @@ uv sync
 pip install -e .
 ```
 
+> Users in mainland China can clone from the Gitee mirror (`https://gitee.com/shiliu-ai/ShiLiu-MCP.git`) and follow the mirror-accelerated install steps in [README.zh-CN.md](README.zh-CN.md).
+
 ---
 
 ### Configuration
 
-Create a `.env` file in the project root or export environment variables:
+Copy `.env.example` to `.env` in the project root, or export environment variables:
 
 ```bash
 # Required
@@ -72,8 +74,8 @@ python server.py --api-key YOUR_API_KEY
 # Option 2: via entrypoint (available after install)
 shiliu-mcp --api-key YOUR_API_KEY
 
-# Option 3: module form (if installed as a package)
-python -m shiliu_mcp.server --api-key YOUR_API_KEY
+# Option 3: via uv
+uv run --no-sync shiliu-mcp --api-key YOUR_API_KEY
 ```
 
 Notes:
