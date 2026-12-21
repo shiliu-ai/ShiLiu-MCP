@@ -12,6 +12,7 @@ from pydantic import Field
 from api_client import (
     ShiLiuApiClient,
     MCPGetCreditsResponse,
+    MCPRedeemResponse,
     MCPAvatarCreateResponse,
     MCPAvatarQueryResponse,
     MCPAvatarListResponse,
@@ -99,6 +100,23 @@ async def get_remaining_credits() -> MCPGetCreditsResponse:
         return await client.get_remaining_credits()
     except Exception as e:
         return MCPGetCreditsResponse(code=-1, msg=str(e))
+
+
+@mcp.tool(
+    name="redeem_code",
+    description="Redeem a ShiLiu code and add its credits, avatar seats and voice clones to the account "
+                "that owns the API key. Each code can only be redeemed once per account and cannot be undone. "
+                "Only use a code the user has provided, and do not guess or retry codes.",
+)
+async def redeem_code(
+    code: Annotated[str, Field(min_length=1, description="The redemption code provided by the user.")],
+) -> MCPRedeemResponse:
+    """Redeem a code via ShiLiu API."""
+    try:
+        client = await get_api_client()
+        return await client.redeem_code(code)
+    except Exception as e:
+        return MCPRedeemResponse(code=-1, msg=str(e))
 
 
 @mcp.tool(

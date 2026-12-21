@@ -36,6 +36,17 @@ class QuotaResponse(BaseShiLiuResponse):
     data: Optional[QuotaDetails] = None
 
 
+# Redeem models
+class RedeemData(BaseModel):
+    point: int
+    countOfVideoModel: int = 0
+    countOfAudioModel: int = 0
+
+
+class RedeemResponse(BaseShiLiuResponse):
+    data: Optional[RedeemData] = None
+
+
 # Avatar models
 class Avatar(BaseModel):
     avatarId: int
@@ -126,6 +137,11 @@ class TTSResponse(BaseShiLiuResponse):
 # Assets
 class MCPGetCreditsResponse(BaseShiLiuResponse):
     remaining_credits: Optional[int] = None
+
+class MCPRedeemResponse(BaseShiLiuResponse):
+    credits: Optional[int] = None
+    avatar_seats: Optional[int] = None
+    voice_clones: Optional[int] = None
 
 # Avatar
 class MCPAvatarCreateResponse(BaseShiLiuResponse):
@@ -370,6 +386,29 @@ class ShiLiuApiClient:
             response_model_class=QuotaResponse,
             mcp_response_class=MCPGetCreditsResponse,
             error_msg="No quota information found.",
+            transform_func=transform_data,
+        )
+
+    async def redeem_code(self, code: str) -> MCPRedeemResponse:
+        """Redeem a code into the account that owns the API key."""
+
+        async def api_call():
+            return await self._make_request("asset/redeem", method="POST", data={"redeemCode": code.strip()})
+
+        def transform_data(data, mcp_class):
+            return mcp_class(
+                code=0,
+                msg="",
+                credits=data.point,
+                avatar_seats=data.countOfVideoModel,
+                voice_clones=data.countOfAudioModel,
+            )
+
+        return await self._handle_api_request(
+            api_call=api_call,
+            response_model_class=RedeemResponse,
+            mcp_response_class=MCPRedeemResponse,
+            error_msg="Failed to redeem the code.",
             transform_func=transform_data,
         )
 

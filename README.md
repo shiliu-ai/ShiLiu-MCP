@@ -125,6 +125,7 @@ If installed with an executable command (`shiliu-mcp`):
 | Tool | Description | Params |
 | --- | --- | --- |
 | `get_remaining_credits` | Get remaining credits | - |
+| `redeem_code` | Redeem a code into the account that owns the API key | `code` |
 | `get_avatar_list` | List available avatars | - |
 | `create_avatar_by_image` | Create avatar by image URL | `image_url`, `title?` |
 | `create_avatar_by_video` | Create avatar by video URL | `video_url`, `title?` |

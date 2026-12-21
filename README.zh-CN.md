@@ -157,6 +157,7 @@ uv run --no-sync shiliu-mcp --api-key YOUR_API_KEY
 | 工具名 | 说明 | 参数 |
 | --- | --- | --- |
 | `get_remaining_credits` | 查询剩余积分 | - |
+| `redeem_code` | 使用兑换码，额度进入 API Key 所属账号 | `code` |
 | `get_avatar_list` | 获取数字人列表 | - |
 | `create_avatar_by_image` | 通过图片 URL 创建数字人 | `image_url`、`title?` |
 | `create_avatar_by_video` | 通过视频 URL 创建数字人 | `video_url`、`title?` |
